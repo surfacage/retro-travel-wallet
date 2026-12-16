@@ -127,6 +127,7 @@ code{background:#0f1d3a;color:var(--mint);padding:1px 4px;word-break:break-all;f
  <div class="two"><div><label for="fAmt">Amount <span id="curTag"></span></label><input id="fAmt" inputmode="decimal" placeholder="0.00" autocomplete="off" required></div>
  <div><label for="fDate">Date</label><input id="fDate" type="date" required></div></div>
  <label for="fCat">Category</label><select id="fCat"></select>
+ <label for="fMeth">Payment type</label><select id="fMeth"></select>
  <label for="fPayee">Payee</label><input id="fPayee" list="payees" placeholder="Who got paid?" autocomplete="off"><datalist id="payees"></datalist>
  <label for="fMemo">Memo</label><textarea id="fMemo" placeholder="Notes..."></textarea>
  <div class="btns"><button type="submit" class="pri">SAVE</button><button type="button" class="dng" id="bDel" hidden>VOID</button><button type="button" data-close>CANCEL</button></div></div></form></dialog>
@@ -207,6 +208,8 @@ return{build,read,isoOf}})();
 // ==APP==
 const CATS=[['Flights','✈️'],['Lodging','🏨'],['Food & Dining','🍜'],['Groceries','🛒'],['Drinks & Nightlife','🍹'],['Local Transport','🚕'],['Trains & Buses','🚆'],['Car Rental','🚗'],['Fuel & Parking','⛽'],['Activities & Tours','🎟️'],['Shopping','🛍️'],['Souvenirs & Gifts','🎁'],['Fees & Visas','📄'],['Insurance','🛡️'],['SIM & Data','📶'],['Health','💊'],['Laundry','🧺'],['Tips','💵'],['ATM & Cash','🏧'],['Currency Exchange','💱'],['Other','📦']];
 const ICON=Object.fromEntries(CATS);
+const METH=[['Cash','💵'],['Credit Card','💳'],['Debit Card','🏦'],['Transit / Metro Card','🚇'],['Mobile Pay','📱'],['Bank Transfer','🔁'],['Other','🔖']];
+const MICON=Object.fromEntries(METH);
 const CURS='USD EUR GBP JPY PHP AUD CAD NZD CHF CNY HKD SGD THB VND IDR MYR KRW INR MXN BRL ZAR AED TRY SEK NOK DKK PLN CZK HUF ISK TWD'.split(' ');
 const $=s=>document.querySelector(s),LS='travelwallet.v1';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -227,15 +230,16 @@ function render(){
  $('#panels').innerHTML=S.wallets.map(w=>{const st=stats(w),tx=live(w.id).sort((a,b)=>b.date.localeCompare(a.date)||b.updated.localeCompare(a.updated)),sel=S.active===w.id;
   const bycat={};tx.filter(t=>t.amount<0).forEach(t=>bycat[t.category]=(bycat[t.category]||0)-t.amount);
   const cats=Object.entries(bycat).sort((a,b)=>b[1]-a[1]),mx=cats[0]?cats[0][1]:1;
+  const bym={};tx.filter(t=>t.amount<0).forEach(t=>{const m=t.method||'Not set';bym[m]=(bym[m]||0)-t.amount});const ms=Object.entries(bym).sort((a,b)=>b[1]-a[1]),mm=ms[0]?ms[0][1]:1;
   let last='',list=tx.map(t=>{let h='';if(t.date!==last){h=`<div class="day">▓ ${esc(t.date)}</div>`;last=t.date}
-   return h+`<div class="tx" data-id="${t.id}"><div class="ic">${ICON[t.category]||'📦'}</div><div style="min-width:0"><div class="p">${esc(t.payee||t.category)}</div><div class="m">${esc(t.category)}${t.memo?' · '+esc(t.memo):''}</div></div><div class="a ${t.amount>0?'in':''}">${t.amount>0?'+':''}${esc(fmt(t.amount,w.currency))}</div></div>`}).join('');
+   return h+`<div class="tx" data-id="${t.id}"><div class="ic">${ICON[t.category]||'📦'}</div><div style="min-width:0"><div class="p">${esc(t.payee||t.category)}</div><div class="m">${esc(t.category)}${t.method?' · '+(MICON[t.method]||'')+' '+esc(t.method):''}${t.memo?' · '+esc(t.memo):''}</div></div><div class="a ${t.amount>0?'in':''}">${t.amount>0?'+':''}${esc(fmt(t.amount,w.currency))}</div></div>`}).join('');
   return`<div class="panel ${sel?'sel':''}" data-w="${w.id}"><div class="win"><div class="title"><span class="t">${sel?'▶':'▷'} ${esc(w.name)} [${esc(w.currency)}]</span><button class="tb" data-act="edit" data-w="${w.id}" aria-label="Wallet settings">⚙</button></div><div class="body">
    <div class="lcd" data-pick="${w.id}"><small>BALANCE REMAINING</small><div class="big ${st.bal<0?'neg':''}">${esc(fmt(st.bal,w.currency))}</div>
    <div class="row2"><small>START ${esc(fmt(w.budget,w.currency))}</small><small>SPENT ${esc(fmt(st.spent,w.currency))}</small></div></div>
    <div class="bar"><i class="${st.pct>.9?'hot':''}" style="width:${Math.min(100,st.pct*100)}%"></i></div>
    ${sel?'':'<div class="tapnote">▲ tap to open this wallet ▲</div>'}
    <div class="more"><div class="tools"><button class="pri" data-add="${w.id}">+ ENTRY</button></div>
-   ${cats.length?`<details><summary>▸ SPENDING BY CATEGORY</summary>${cats.map(([c,v])=>`<div class="cat"><span>${ICON[c]||'📦'}</span><span>${esc(c)}</span><b>${esc(fmt(v,w.currency))}</b><div class="b"><i style="width:${v/mx*100}%"></i></div></div>`).join('')}</details>`:''}
+   ${cats.length?`<details><summary>▸ SPENDING BY CATEGORY</summary>${cats.map(([c,v])=>`<div class="cat"><span>${ICON[c]||'📦'}</span><span>${esc(c)}</span><b>${esc(fmt(v,w.currency))}</b><div class="b"><i style="width:${v/mx*100}%"></i></div></div>`).join('')}<summary style="margin-top:6px">▸ SPENDING BY PAYMENT TYPE</summary>${ms.map(([c,v])=>`<div class="cat"><span>${MICON[c]||'•'}</span><span>${esc(c)}</span><b>${esc(fmt(v,w.currency))}</b><div class="b"><i style="width:${v/mm*100}%"></i></div></div>`).join('')}</details>`:''}
    <div class="list" style="margin-top:8px">${list||'<div class="empty">NO TRANSACTIONS YET<br>〜 start spending 〜</div>'}</div></div></div></div></div>`}).join('');
  renderSync()}
 $('#panels').addEventListener('click',e=>{
@@ -246,6 +250,7 @@ $('#panels').addEventListener('click',e=>{
 
 // ---- transaction dialog
 let cur=null,curW='W1',sign=-1;
+$('#fMeth').innerHTML='<option value="">— not set —</option>'+METH.map(([m,i])=>`<option value="${m}">${i} ${m}</option>`).join('');
 $('#fCat').innerHTML=CATS.map(([c,i])=>`<option>${i} ${c}</option>`).join('');
 const catVal=()=>CATS[$('#fCat').selectedIndex][0];
 function segW(){$('#wSeg').innerHTML=S.wallets.map(w=>`<button type="button" data-w="${w.id}" class="${w.id===curW?'on':''}">${esc(w.name)} (${esc(w.currency)})</button>`).join('');
@@ -262,16 +267,16 @@ function openTx(t,wid){cur=t;curW=t?t.wallet:(wid||S.active);sign=t&&t.amount>0?
  [...$('#tSeg').children].forEach(x=>x.classList.toggle('on',+x.dataset.t===sign));
  $('#fCur').value='';segW();loadRates().then(prev);$('#fAmt').value=t?Math.abs(t.amount):'';$('#fDate').value=t?t.date:today();
  $('#fCat').selectedIndex=Math.max(0,CATS.findIndex(c=>c[0]===(t?t.category:'Food & Dining')));
- $('#fPayee').value=t?t.payee:'';$('#fMemo').value=t?t.memo:'';$('#bDel').hidden=!t;
+ $('#fMeth').value=t?(t.method||''):(S.lastMeth||'Cash');$('#fPayee').value=t?t.payee:'';$('#fMemo').value=t?t.memo:'';$('#bDel').hidden=!t;
  $('#payees').innerHTML=[...new Set(S.tx.map(x=>x.payee).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join('');
  $('#dTx').showModal();if(!t)setTimeout(()=>$('#fAmt').focus(),50)}
 function parseAmt(s){s=String(s).replace(/\s/g,'');if(s.includes(',')&&s.includes('.'))s=s.replace(/,/g,'');else if(/,\d{1,2}$/.test(s))s=s.replace(',','.');else s=s.replace(/,/g,'');return parseFloat(s)}
 $('#fTx').addEventListener('submit',e=>{const a=parseAmt($('#fAmt').value);if(!(a>0)){e.preventDefault();toast('Enter an amount');return}
  const wc=W(curW).currency,pc=$('#fCur').value||wc;let amt=Math.round(a*100)/100,memo=$('#fMemo').value.trim();
  if(pc!==wc){const rr=rate(pc,wc);if(!rr){e.preventDefault();toast('No exchange rate yet. Open 💱 while online.');return}amt=Math.round(a*rr*100)/100;memo=(memo?memo+' ':'')+'['+fmt(a,pc)+' @ '+(+rr.toPrecision(5))+']'}
- const r={wallet:curW,date:$('#fDate').value,category:catVal(),payee:$('#fPayee').value.trim(),memo,amount:amt*sign,updated:now()};
+ const r={wallet:curW,date:$('#fDate').value,category:catVal(),payee:$('#fPayee').value.trim(),method:$('#fMeth').value,memo,amount:amt*sign,updated:now()};
  if(cur)Object.assign(cur,r);else S.tx.push({id:uid(),voided:false,...r});
- S.active=curW;save();render();toast('Saved ✓')});
+ S.active=curW;if($('#fMeth').value)S.lastMeth=$('#fMeth').value;save();render();toast('Saved ✓')});
 $('#bDel').onclick=()=>{if(cur&&confirm('Void this transaction? It stays in the spreadsheet marked "Yes" in Voided.')){cur.voided=true;cur.updated=now();save();render();$('#dTx').close()}};
 $('#fab').onclick=()=>openTx(null,S.active);
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))e.target.closest('dialog').close()});
@@ -334,9 +339,9 @@ $('#dSet').addEventListener('close',()=>{save();render()});
 
 // ---- workbook <-> state
 function buildBook(){const wr=[['ID','Name','Currency','Starting Budget','Updated','Balance (formula)'],...S.wallets.map((w,i)=>[w.id,w.name,w.currency,w.budget,w.updated,{f:`D${i+2}+SUMIFS(Transactions!$G:$G,Transactions!$K:$K,A${i+2},Transactions!$J:$J,"<>Yes")`}])];
- const tx=[['ID','Wallet','Date','Category','Payee','Memo','Amount','Currency','Updated','Voided','WalletID'],...[...S.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>{const w=W(t.wallet)||{};return[t.id,w.name||t.wallet,{d:t.date},t.category,t.payee,t.memo,t.amount,w.currency||'',t.updated,t.voided?'Yes':'',t.wallet]})];
+ const tx=[['ID','Wallet','Date','Category','Payee','Memo','Amount','Currency','Updated','Voided','WalletID','Payment Method'],...[...S.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>{const w=W(t.wallet)||{};return[t.id,w.name||t.wallet,{d:t.date},t.category,t.payee,t.memo,t.amount,w.currency||'',t.updated,t.voided?'Yes':'',t.wallet,t.method||'']})];
  const cr=[['Code','Currency Name','Symbol'],...allCurs().map(c=>{let n=c,y=c;try{n=new Intl.DisplayNames(['en'],{type:'currency'}).of(c)}catch(e){}try{y=new Intl.NumberFormat('en',{style:'currency',currency:c,currencyDisplay:'narrowSymbol'}).formatToParts(0).find(x=>x.type==='currency').value}catch(e){}return[c,n,y]})];
- return XL.build([{name:'Transactions',rows:tx,widths:[12,14,12,20,22,34,12,9,26,8,9],filter:`A1:K${tx.length}`},{name:'Wallets',rows:wr,widths:[8,16,10,16,26,18]},{name:'Currencies',rows:cr,widths:[8,38,10]}])}
+ return XL.build([{name:'Transactions',rows:tx,widths:[12,14,12,20,22,34,12,9,26,8,9,20],filter:`A1:L${tx.length}`},{name:'Wallets',rows:wr,widths:[8,16,10,16,26,18]},{name:'Currencies',rows:cr,widths:[8,38,10]}])}
 function allCurs(){try{return Intl.supportedValuesOf('currency')}catch(e){return CURS}}
 const isDefaultW=w=>!w.budget&&/^Wallet [12]$/.test(w.name)&&w.currency===(w.id==='W1'?'USD':'EUR');
 function merge(book){let ch=0;
@@ -344,7 +349,7 @@ function merge(book){let ch=0;
   if(!w){if(S.wallets.length<2){S.wallets.push(inc);ch++}}else if(inc.updated>(isDefaultW(w)?'':w.updated)){Object.assign(w,inc);ch++;S.fresh=false}}
  const have=new Map(S.tx.map(t=>[t.id,t]));
  for(const r of(book.Transactions||[]).slice(1)){if(!r[0]||!r[10])continue;const id=String(r[0]);
-  const inc={id,wallet:String(r[10]),date:typeof r[2]==='number'?XL.isoOf(r[2]):String(r[2]||today()),category:String(r[3]||'Other'),payee:String(r[4]??''),memo:String(r[5]??''),amount:+r[6]||0,updated:String(r[8]||''),voided:String(r[9]||'').toLowerCase()==='yes'};
+  const inc={id,wallet:String(r[10]),date:typeof r[2]==='number'?XL.isoOf(r[2]):String(r[2]||today()),category:String(r[3]||'Other'),payee:String(r[4]??''),memo:String(r[5]??''),amount:+r[6]||0,updated:String(r[8]||''),voided:String(r[9]||'').toLowerCase()==='yes',method:String(r[11]??'')};
   if(!W(inc.wallet))continue;const t=have.get(id);
   if(!t){S.tx.push(inc);ch++}else if(inc.updated>t.updated){Object.assign(t,inc);ch++}}
  return ch}
