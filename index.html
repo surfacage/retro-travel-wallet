@@ -99,6 +99,7 @@ code{background:#0f1d3a;color:var(--mint);padding:1px 4px;word-break:break-all;f
 #bg .vt{position:absolute;right:6px;top:14dvh;writing-mode:vertical-rl;font:bold 20px "MS Gothic",monospace;letter-spacing:6px;color:rgba(255,113,206,.35);text-shadow:0 0 8px rgba(1,205,254,.5)}
 #crt{position:fixed;inset:0;z-index:60;pointer-events:none;background:repeating-linear-gradient(rgba(0,0,0,.10) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
 @media(prefers-reduced-motion:reduce){#bg *{animation:none!important}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chip{min-height:32px;padding:3px 10px;font-size:13px;background:linear-gradient(#fff,#e6dcff)}
 </style>
 </head>
 <body>
@@ -128,7 +129,7 @@ code{background:#0f1d3a;color:var(--mint);padding:1px 4px;word-break:break-all;f
  <div><label for="fDate">Date</label><input id="fDate" type="date" required></div></div>
  <label for="fCat">Category</label><select id="fCat"></select>
  <label for="fMeth">Payment type</label><select id="fMeth"></select>
- <label for="fPayee">Payee</label><input id="fPayee" list="payees" placeholder="Who got paid?" autocomplete="off"><datalist id="payees"></datalist>
+ <label for="fPayee">Payee</label><input id="fPayee" list="payees" placeholder="Who got paid?" autocomplete="off"><datalist id="payees"></datalist><div class="chips" id="pChips"></div>
  <label for="fMemo">Memo</label><textarea id="fMemo" placeholder="Notes..."></textarea>
  <div class="btns"><button type="submit" class="pri">SAVE</button><button type="button" class="dng" id="bDel" hidden>VOID</button><button type="button" data-close>CANCEL</button></div></div></form></dialog>
 
@@ -268,14 +269,23 @@ function openTx(t,wid){cur=t;curW=t?t.wallet:(wid||S.active);sign=t&&t.amount>0?
  $('#fCur').value='';segW();loadRates().then(prev);$('#fAmt').value=t?Math.abs(t.amount):'';$('#fDate').value=t?t.date:today();
  $('#fCat').selectedIndex=Math.max(0,CATS.findIndex(c=>c[0]===(t?t.category:'Food & Dining')));
  $('#fMeth').value=t?(t.method||''):(S.lastMeth||'Cash');$('#fPayee').value=t?t.payee:'';$('#fMemo').value=t?t.memo:'';$('#bDel').hidden=!t;
- $('#payees').innerHTML=[...new Set(S.tx.map(x=>x.payee).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join('');
+ chips();
  $('#dTx').showModal();if(!t)setTimeout(()=>$('#fAmt').focus(),50)}
+function payeeInfo(){const m=new Map();[...S.tx].sort((a,b)=>a.updated.localeCompare(b.updated)).forEach(t=>{if(t.payee){const o=m.get(t.payee)||{n:0};m.set(t.payee,{n:o.n+1,cat:t.category,meth:t.method||'',last:t.updated})}});
+ (S.payees||[]).forEach(n=>{if(!m.has(n))m.set(n,{n:0,last:''})});return m}
+function chips(){const q=$('#fPayee').value.trim().toLowerCase(),m=payeeInfo();
+ const l=[...m.entries()].filter(([n])=>n.toLowerCase()!==q&&(!q||n.toLowerCase().includes(q))).sort((a,b)=>b[1].last.localeCompare(a[1].last)||b[1].n-a[1].n).slice(0,10);
+ $('#pChips').innerHTML=l.map(([n])=>`<button type="button" class="chip" data-p="${esc(n)}">${esc(n)}</button>`).join('');$('#payees').innerHTML=[...m.keys()].map(n=>`<option value="${esc(n)}">`).join('')}
+$('#fPayee').addEventListener('input',chips);
+$('#pChips').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const n=b.dataset.p,i=payeeInfo().get(n);$('#fPayee').value=n;
+ if(!cur&&i){const ci=CATS.findIndex(c=>c[0]===i.cat);if(ci>=0)$('#fCat').selectedIndex=ci;if(i.meth)$('#fMeth').value=i.meth}chips()};
 function parseAmt(s){s=String(s).replace(/\s/g,'');if(s.includes(',')&&s.includes('.'))s=s.replace(/,/g,'');else if(/,\d{1,2}$/.test(s))s=s.replace(',','.');else s=s.replace(/,/g,'');return parseFloat(s)}
 $('#fTx').addEventListener('submit',e=>{const a=parseAmt($('#fAmt').value);if(!(a>0)){e.preventDefault();toast('Enter an amount');return}
  const wc=W(curW).currency,pc=$('#fCur').value||wc;let amt=Math.round(a*100)/100,memo=$('#fMemo').value.trim();
  if(pc!==wc){const rr=rate(pc,wc);if(!rr){e.preventDefault();toast('No exchange rate yet. Open 💱 while online.');return}amt=Math.round(a*rr*100)/100;memo=(memo?memo+' ':'')+'['+fmt(a,pc)+' @ '+(+rr.toPrecision(5))+']'}
  const r={wallet:curW,date:$('#fDate').value,category:catVal(),payee:$('#fPayee').value.trim(),method:$('#fMeth').value,memo,amount:amt*sign,updated:now()};
  if(cur)Object.assign(cur,r);else S.tx.push({id:uid(),voided:false,...r});
+ const pn=$('#fPayee').value.trim();if(pn){S.payees=S.payees||[];if(!S.payees.includes(pn))S.payees.push(pn)}
  S.active=curW;if($('#fMeth').value)S.lastMeth=$('#fMeth').value;save();render();toast('Saved ✓')});
 $('#bDel').onclick=()=>{if(cur&&confirm('Void this transaction? It stays in the spreadsheet marked "Yes" in Voided.')){cur.voided=true;cur.updated=now();save();render();$('#dTx').close()}};
 $('#fab').onclick=()=>openTx(null,S.active);
