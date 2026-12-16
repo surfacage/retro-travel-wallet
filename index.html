@@ -249,13 +249,15 @@ function openSet(){const b=$('#setBody'),redir=location.origin+location.pathname
  $('#dSet').showModal();
  b.oninput=e=>{const t=e.target,w=W(t.dataset.w);
   if(t.dataset.s)S.set[t.dataset.s]=t.value.trim();
-  else if(w){const f=t.dataset.f;if(f==='budget')w.budget=parseAmt(t.value)||0;else if(f==='currency')w.currency=t.value.trim().toUpperCase()||w.currency;else w.name=t.value||w.name;w.updated=now()}};
+  else if(w){const f=t.dataset.f;if(f==='budget')w.budget=parseAmt(t.value)||0;else if(f==='currency'){const c=t.value.trim().toUpperCase();if(/^[A-Z]{3}$/.test(c)&&okCur(c))w.currency=c;else return}else w.name=t.value||w.name;w.updated=now()}};
  $('#bOk').onclick=()=>{S.fresh=false;save();render();$('#dSet').close()};
  $('#bConn').onclick=async()=>{save(false);if(conn){await sync(true);render()}else signIn()};
  if(conn)$('#bDisc').onclick=()=>{localStorage.removeItem('tw.tok');renderSync();openSet()};
  $('#bExp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(buildBook());a.download=S.set.file||'TravelWallet.xlsx';a.click()};
  $('#bImp').onclick=()=>$('#fImp').click();
  $('#fImp').onchange=async e=>{try{merge(await XL.read(await e.target.files[0].arrayBuffer()));save();render();toast('Imported ✓')}catch(x){toast('Import failed: '+x.message)}}}
+const okCur=c=>{try{new Intl.NumberFormat(undefined,{style:'currency',currency:c});return true}catch(e){return false}};
+$('#setBody').addEventListener('change',e=>{const t=e.target;if(t.dataset.f==='currency'){const w=W(t.dataset.w);if(w)t.value=w.currency}});
 $('#dSet').addEventListener('close',()=>{save();render()});
 
 // ---- workbook <-> state
