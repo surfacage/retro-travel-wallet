@@ -237,7 +237,7 @@ function openSet(){const b=$('#setBody'),redir=location.origin+location.pathname
  b.innerHTML=S.wallets.map((w,i)=>`<fieldset><legend>WALLET ${i+1}</legend><label>Name</label><input data-f="name" data-w="${w.id}" value="${esc(w.name)}">
   <div class="two"><div><label>Currency</label><input data-f="currency" data-w="${w.id}" list="curs" value="${esc(w.currency)}" maxlength="3" style="text-transform:uppercase"></div>
   <div><label>Starting budget</label><input data-f="budget" data-w="${w.id}" inputmode="decimal" value="${w.budget||''}" placeholder="0.00"></div></div></fieldset>`).join('')+
- `<datalist id="curs">${CURS.map(c=>`<option>${c}</option>`).join('')}</datalist>
+ `<datalist id="curs">${allCurs().map(c=>`<option>${c}</option>`).join('')}</datalist>
  <fieldset><legend>ONEDRIVE SYNC</legend><p class="help">Each save writes <b>Transactions</b> and <b>Wallets</b> sheets to an Excel file in your OneDrive.</p>
   <label>Azure app (client) ID</label><input data-s="clientId" value="${esc(S.set.clientId)}" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off">
   <label>OneDrive folder</label><input data-s="folder" value="${esc(S.set.folder)}" placeholder="e.g. Documents/Travel Wallet">
@@ -263,7 +263,9 @@ $('#dSet').addEventListener('close',()=>{save();render()});
 // ---- workbook <-> state
 function buildBook(){const wr=[['ID','Name','Currency','Starting Budget','Updated','Balance (formula)'],...S.wallets.map((w,i)=>[w.id,w.name,w.currency,w.budget,w.updated,{f:`D${i+2}+SUMIFS(Transactions!$G:$G,Transactions!$K:$K,A${i+2},Transactions!$J:$J,"<>Yes")`}])];
  const tx=[['ID','Wallet','Date','Category','Payee','Memo','Amount','Currency','Updated','Voided','WalletID'],...[...S.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>{const w=W(t.wallet)||{};return[t.id,w.name||t.wallet,{d:t.date},t.category,t.payee,t.memo,t.amount,w.currency||'',t.updated,t.voided?'Yes':'',t.wallet]})];
- return XL.build([{name:'Transactions',rows:tx,widths:[12,14,12,20,22,34,12,9,26,8,9],filter:`A1:K${tx.length}`},{name:'Wallets',rows:wr,widths:[8,16,10,16,26,18]}])}
+ const cr=[['Code','Currency Name','Symbol'],...allCurs().map(c=>{let n=c,y=c;try{n=new Intl.DisplayNames(['en'],{type:'currency'}).of(c)}catch(e){}try{y=new Intl.NumberFormat('en',{style:'currency',currency:c,currencyDisplay:'narrowSymbol'}).formatToParts(0).find(x=>x.type==='currency').value}catch(e){}return[c,n,y]})];
+ return XL.build([{name:'Transactions',rows:tx,widths:[12,14,12,20,22,34,12,9,26,8,9],filter:`A1:K${tx.length}`},{name:'Wallets',rows:wr,widths:[8,16,10,16,26,18]},{name:'Currencies',rows:cr,widths:[8,38,10]}])}
+function allCurs(){try{return Intl.supportedValuesOf('currency')}catch(e){return CURS}}
 function merge(book){let ch=0;
  for(const r of(book.Wallets||[]).slice(1)){if(!r[0])continue;const w=W(String(r[0])),inc={id:String(r[0]),name:String(r[1]??''),currency:String(r[2]||'USD'),budget:+r[3]||0,updated:String(r[4]||'')};
   if(!w){if(S.wallets.length<2){S.wallets.push(inc);ch++}}else if(inc.updated>w.updated){Object.assign(w,inc);ch++;S.fresh=false}}
