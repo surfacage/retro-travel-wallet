@@ -112,7 +112,7 @@ code{background:#0f1d3a;color:var(--mint);padding:1px 4px;word-break:break-all;f
  <div class="ring" style="left:80%;top:44dvh"></div><div class="ring" style="left:36%;top:6dvh;width:34px;height:34px;border-color:var(--cyan);box-shadow:0 0 14px var(--cyan),inset 0 0 14px var(--cyan);animation-delay:-2s"></div>
  <div class="vt">夢の旅行 ＡＥＳＴＨＥＴＩＣ</div></div><div id="crt"></div>
 <div class="wrap">
- <div class="win"><div class="title"><span class="t">💾 TRAVELWALLET.EXE</span><button class="tb" aria-hidden="true">_</button><button class="tb" aria-hidden="true">□</button><button class="tb" id="gear" aria-label="Settings">⚙</button></div>
+ <div class="win"><div class="title"><span class="t">💾 TRAVELWALLET.EXE</span><button class="tb" aria-hidden="true">_</button><button class="tb" aria-hidden="true">□</button><button class="tb" id="cvt" aria-label="Currency converter">💱</button><button class="tb" id="gear" aria-label="Settings">⚙</button></div>
   <div class="body"><div class="hdr"><div class="logo"><h1>TRAVEL WALLET '95</h1><div class="jp">トラベル ウォレット ・ 旅行財布</div></div><span class="pill off" id="sync">LOCAL ONLY</span></div>
   <div class="marquee"><span>★ WELCOME TO THE INFORMATION SUPERHIGHWAY ★ TWO WALLETS ★ TWO CURRENCIES ★ SYNCS TO EXCEL ON ONEDRIVE ★ A E S T H E T I C B U D G E T I N G ★</span></div></div></div>
  <div class="panels" id="panels"></div>
@@ -122,6 +122,7 @@ code{background:#0f1d3a;color:var(--mint);padding:1px 4px;word-break:break-all;f
 
 <dialog id="dTx"><form class="win" method="dialog" id="fTx"><div class="title"><span class="t" id="txTitle">NEW TRANSACTION</span><button type="button" class="tb" data-close>✕</button></div><div class="body">
  <label>Wallet</label><div class="seg" id="wSeg"></div>
+ <label for="fCur">Paid in</label><select id="fCur"></select><div class="help" id="cvPrev"></div>
  <label>Type</label><div class="seg" id="tSeg"><button type="button" data-t="-1" class="on">EXPENSE</button><button type="button" data-t="1">REFUND / TOP-UP</button></div>
  <div class="two"><div><label for="fAmt">Amount <span id="curTag"></span></label><input id="fAmt" inputmode="decimal" placeholder="0.00" autocomplete="off" required></div>
  <div><label for="fDate">Date</label><input id="fDate" type="date" required></div></div>
@@ -130,6 +131,14 @@ code{background:#0f1d3a;color:var(--mint);padding:1px 4px;word-break:break-all;f
  <label for="fMemo">Memo</label><textarea id="fMemo" placeholder="Notes..."></textarea>
  <div class="btns"><button type="submit" class="pri">SAVE</button><button type="button" class="dng" id="bDel" hidden>VOID</button><button type="button" data-close>CANCEL</button></div></div></form></dialog>
 
+<dialog id="dCv"><form class="win" method="dialog"><div class="title"><span class="t">💱 CURRENCY CONVERTER</span><button type="button" class="tb" data-close>✕</button></div><div class="body">
+ <label for="cvAmt">Amount</label><input id="cvAmt" inputmode="decimal" value="1" autocomplete="off">
+ <div class="two"><div><label for="cvFrom">From</label><select id="cvFrom"></select></div><div><label for="cvTo">To</label><select id="cvTo"></select></div></div>
+ <div class="lcd" style="margin-top:12px"><small>RESULT</small><div class="big" id="cvOut">—</div></div>
+ <label for="cvRate">Rate (1 <span id="cvF"></span> = ? <span id="cvT"></span>) — editable</label><input id="cvRate" inputmode="decimal" autocomplete="off">
+ <div class="help" id="cvInfo"></div>
+ <div class="btns"><button type="button" id="cvSwap">⇄ SWAP</button><button type="button" id="cvSave">SAVE MY RATE</button><button type="button" id="cvReset">USE LIVE RATE</button></div>
+ <div class="btns"><button type="button" id="cvRef">↻ REFRESH RATES</button><button type="button" class="pri" id="cvUse">USE IN ENTRY</button></div></div></form></dialog>
 <dialog id="dSet"><form class="win" method="dialog"><div class="title"><span class="t">⚙ CONTROL PANEL</span><button type="button" class="tb" data-close>✕</button></div><div class="body" id="setBody"></div></form></dialog>
 <script>
 // ==XLSX==
@@ -239,26 +248,61 @@ $('#panels').addEventListener('click',e=>{
 let cur=null,curW='W1',sign=-1;
 $('#fCat').innerHTML=CATS.map(([c,i])=>`<option>${i} ${c}</option>`).join('');
 const catVal=()=>CATS[$('#fCat').selectedIndex][0];
-function segW(){$('#wSeg').innerHTML=S.wallets.map(w=>`<button type="button" data-w="${w.id}" class="${w.id===curW?'on':''}">${esc(w.name)} (${esc(w.currency)})</button>`).join('');$('#curTag').textContent='('+W(curW).currency+')'}
+function segW(){$('#wSeg').innerHTML=S.wallets.map(w=>`<button type="button" data-w="${w.id}" class="${w.id===curW?'on':''}">${esc(w.name)} (${esc(w.currency)})</button>`).join('');
+ const wc=W(curW).currency,oc=S.wallets.find(w=>w.id!==curW).currency,keep=$('#fCur').value;
+ $('#fCur').innerHTML=[...new Set([wc,oc])].map(c=>`<option>${c}</option>`).join('');$('#fCur').value=[wc,oc].includes(keep)?keep:wc;prev()}
+function prev(){const wc=W(curW).currency,c=$('#fCur').value||wc;$('#curTag').textContent='('+c+')';const el=$('#cvPrev');
+ if(c===wc){el.textContent='';return}const r=rate(c,wc),a=parseAmt($('#fAmt').value);
+ el.textContent=!r?'No rate yet. Open the converter (💱) while online once.':a>0?'≈ '+fmt(a*r,wc)+' (rate '+(+r.toPrecision(5))+')':'Will be converted to '+wc;}
+$('#fCur').onchange=prev;$('#fAmt').addEventListener('input',prev);
 $('#wSeg').onclick=e=>{const b=e.target.closest('button');if(b){curW=b.dataset.w;segW()}};
 $('#tSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;sign=+b.dataset.t;[...$('#tSeg').children].forEach(x=>x.classList.toggle('on',x===b))};
 function openTx(t,wid){cur=t;curW=t?t.wallet:(wid||S.active);sign=t&&t.amount>0?1:-1;
  $('#txTitle').textContent=t?'EDIT TRANSACTION':'NEW TRANSACTION';segW();
  [...$('#tSeg').children].forEach(x=>x.classList.toggle('on',+x.dataset.t===sign));
- $('#fAmt').value=t?Math.abs(t.amount):'';$('#fDate').value=t?t.date:today();
+ $('#fCur').value='';segW();loadRates().then(prev);$('#fAmt').value=t?Math.abs(t.amount):'';$('#fDate').value=t?t.date:today();
  $('#fCat').selectedIndex=Math.max(0,CATS.findIndex(c=>c[0]===(t?t.category:'Food & Dining')));
  $('#fPayee').value=t?t.payee:'';$('#fMemo').value=t?t.memo:'';$('#bDel').hidden=!t;
  $('#payees').innerHTML=[...new Set(S.tx.map(x=>x.payee).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join('');
  $('#dTx').showModal();if(!t)setTimeout(()=>$('#fAmt').focus(),50)}
 function parseAmt(s){s=String(s).replace(/\s/g,'');if(s.includes(',')&&s.includes('.'))s=s.replace(/,/g,'');else if(/,\d{1,2}$/.test(s))s=s.replace(',','.');else s=s.replace(/,/g,'');return parseFloat(s)}
 $('#fTx').addEventListener('submit',e=>{const a=parseAmt($('#fAmt').value);if(!(a>0)){e.preventDefault();toast('Enter an amount');return}
- const r={wallet:curW,date:$('#fDate').value,category:catVal(),payee:$('#fPayee').value.trim(),memo:$('#fMemo').value.trim(),amount:Math.round(a*100)/100*sign,updated:now()};
+ const wc=W(curW).currency,pc=$('#fCur').value||wc;let amt=Math.round(a*100)/100,memo=$('#fMemo').value.trim();
+ if(pc!==wc){const rr=rate(pc,wc);if(!rr){e.preventDefault();toast('No exchange rate yet. Open 💱 while online.');return}amt=Math.round(a*rr*100)/100;memo=(memo?memo+' ':'')+'['+fmt(a,pc)+' @ '+(+rr.toPrecision(5))+']'}
+ const r={wallet:curW,date:$('#fDate').value,category:catVal(),payee:$('#fPayee').value.trim(),memo,amount:amt*sign,updated:now()};
  if(cur)Object.assign(cur,r);else S.tx.push({id:uid(),voided:false,...r});
  S.active=curW;save();render();toast('Saved ✓')});
 $('#bDel').onclick=()=>{if(cur&&confirm('Void this transaction? It stays in the spreadsheet marked "Yes" in Voided.')){cur.voided=true;cur.updated=now();save();render();$('#dTx').close()}};
 $('#fab').onclick=()=>openTx(null,S.active);
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))e.target.closest('dialog').close()});
 $('#gear').onclick=()=>openSet();
+
+
+// ---- exchange rates + converter
+const RK='tw.rates';
+const rt=()=>{try{return JSON.parse(localStorage.getItem(RK))||null}catch(e){return null}};
+async function loadRates(force){const r=rt();if(!force&&r&&Date.now()-r.t<432e5)return r;
+ try{const x=await fetch('https://open.er-api.com/v6/latest/USD'),j=await x.json();if(j.result!=='success')throw 0;const n={t:Date.now(),date:j.time_last_update_utc,rates:j.rates};localStorage.setItem(RK,JSON.stringify(n));return n}catch(e){return r}}
+function rate(a,b){if(a===b)return 1;const o=S.set.rates||{};if(o[a+'>'+b])return o[a+'>'+b];if(o[b+'>'+a])return 1/o[b+'>'+a];const r=rt();return r&&r.rates[a]&&r.rates[b]?r.rates[b]/r.rates[a]:null}
+const mine=(a,b)=>{const o=S.set.rates||{};return !!(o[a+'>'+b]||o[b+'>'+a])};
+function cvUpdate(src){const f=$('#cvFrom').value,t=$('#cvTo').value;$('#cvF').textContent=f;$('#cvT').textContent=t;
+ if(src!=='rate'){const r=rate(f,t);$('#cvRate').value=r?+r.toPrecision(6):''}
+ const amt=parseAmt($('#cvAmt').value),r=parseAmt($('#cvRate').value),o=amt*r;
+ $('#cvOut').textContent=isFinite(o)?fmt(o,t):'—';
+ const d=rt();$('#cvInfo').textContent=(mine(f,t)?'Using YOUR saved rate. ':'')+(d?'Live rates as of '+d.date.replace(/ \+0000$/,'')+'.':'No live rates saved yet. Connect once to download them.')}
+function openCv(){const opts=allCurs().map(c=>`<option>${c}</option>`).join('');
+ if(!$('#cvFrom').options.length){$('#cvFrom').innerHTML=opts;$('#cvTo').innerHTML=opts;$('#cvFrom').value=S.wallets[0].currency;$('#cvTo').value=S.wallets[1].currency}
+ $('#dCv').showModal();cvUpdate();loadRates().then(()=>cvUpdate())}
+$('#cvt').onclick=openCv;
+['#cvAmt','#cvRate'].forEach(i=>$(i).addEventListener('input',()=>cvUpdate(i==='#cvRate'?'rate':'')));
+['#cvFrom','#cvTo'].forEach(i=>$(i).onchange=()=>cvUpdate());
+$('#cvSwap').onclick=()=>{const f=$('#cvFrom').value;$('#cvFrom').value=$('#cvTo').value;$('#cvTo').value=f;cvUpdate()};
+$('#cvSave').onclick=()=>{const f=$('#cvFrom').value,t=$('#cvTo').value,r=parseAmt($('#cvRate').value);if(!(r>0))return toast('Enter a rate');
+ S.set.rates=S.set.rates||{};delete S.set.rates[t+'>'+f];S.set.rates[f+'>'+t]=r;save(false);cvUpdate('rate');toast('Your rate saved ✓')};
+$('#cvReset').onclick=()=>{const f=$('#cvFrom').value,t=$('#cvTo').value;if(S.set.rates){delete S.set.rates[f+'>'+t];delete S.set.rates[t+'>'+f]}save(false);cvUpdate()};
+$('#cvRef').onclick=async()=>{const r=await loadRates(true);cvUpdate();toast(r?'Rates refreshed ✓':'Offline: using saved rates')};
+$('#cvUse').onclick=()=>{const t=$('#cvTo').value,w=S.wallets.find(x=>x.currency===t);if(!w)return toast('Pick one of your wallet currencies as "To"');
+ const o=parseAmt($('#cvAmt').value)*parseAmt($('#cvRate').value);$('#dCv').close();openTx(null,w.id);if(isFinite(o))$('#fAmt').value=o.toFixed(2);prev()};
 
 // ---- settings
 function openSet(){const b=$('#setBody'),redir=location.origin+location.pathname,conn=!!tok().refresh;
@@ -341,6 +385,7 @@ async function sync(loud){if(!tok().refresh)return;if(busy){again=true;return}bu
  catch(e){syncSt='err';toast('Sync: '+e.message)}
  busy=false;renderSync();if(again){again=false;queueSync()}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+loadRates();
 (async()=>{await handleRedirect();render();if(S.fresh){S.fresh=false;save(false);openSet()}sync()})();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){}
 // ==/APP==
