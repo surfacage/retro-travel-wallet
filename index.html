@@ -178,7 +178,7 @@ const now=()=>new Date().toISOString();
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 let S=load();
 function load(){try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.wallets)return s}catch(e){}
- return{wallets:[{id:'W1',name:'Wallet 1',currency:'USD',budget:0,updated:now()},{id:'W2',name:'Wallet 2',currency:'EUR',budget:0,updated:now()}],tx:[],active:'W1',set:{clientId:'',folder:'Travel Wallet',file:'TravelWallet.xlsx'},fresh:true}}
+ return{wallets:[{id:'W1',name:'Wallet 1',currency:'USD',budget:0,updated:''},{id:'W2',name:'Wallet 2',currency:'EUR',budget:0,updated:''}],tx:[],active:'W1',set:{clientId:'',folder:'Travel Wallet',file:'TravelWallet.xlsx'},fresh:true}}
 function save(sync=true){localStorage.setItem(LS,JSON.stringify(S));if(sync)queueSync()}
 const W=id=>S.wallets.find(w=>w.id===id);
 const fmt=(n,c)=>{try{return new Intl.NumberFormat(undefined,{style:'currency',currency:c}).format(n)}catch(e){return n.toFixed(2)+' '+c}};
@@ -266,7 +266,7 @@ function buildBook(){const wr=[['ID','Name','Currency','Starting Budget','Update
  return XL.build([{name:'Transactions',rows:tx,widths:[12,14,12,20,22,34,12,9,26,8,9],filter:`A1:K${tx.length}`},{name:'Wallets',rows:wr,widths:[8,16,10,16,26,18]}])}
 function merge(book){let ch=0;
  for(const r of(book.Wallets||[]).slice(1)){if(!r[0])continue;const w=W(String(r[0])),inc={id:String(r[0]),name:String(r[1]??''),currency:String(r[2]||'USD'),budget:+r[3]||0,updated:String(r[4]||'')};
-  if(!w){if(S.wallets.length<2){S.wallets.push(inc);ch++}}else if(inc.updated>w.updated){Object.assign(w,inc);ch++}}
+  if(!w){if(S.wallets.length<2){S.wallets.push(inc);ch++}}else if(inc.updated>w.updated){Object.assign(w,inc);ch++;S.fresh=false}}
  const have=new Map(S.tx.map(t=>[t.id,t]));
  for(const r of(book.Transactions||[]).slice(1)){if(!r[0]||!r[10])continue;const id=String(r[0]);
   const inc={id,wallet:String(r[10]),date:typeof r[2]==='number'?XL.isoOf(r[2]):String(r[2]||today()),category:String(r[3]||'Other'),payee:String(r[4]??''),memo:String(r[5]??''),amount:+r[6]||0,updated:String(r[8]||''),voided:String(r[9]||'').toLowerCase()==='yes'};
