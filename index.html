@@ -208,8 +208,8 @@ return{build,read,isoOf}})();
 // ==APP==
 const CATS=[['Flights','✈️'],['Lodging','🏨'],['Food & Dining','🍜'],['Groceries','🛒'],['Drinks & Nightlife','🍹'],['Local Transport','🚕'],['Trains & Buses','🚆'],['Car Rental','🚗'],['Fuel & Parking','⛽'],['Activities & Tours','🎟️'],['Shopping','🛍️'],['Souvenirs & Gifts','🎁'],['Fees & Visas','📄'],['Insurance','🛡️'],['SIM & Data','📶'],['Health','💊'],['Laundry','🧺'],['Tips','💵'],['ATM & Cash','🏧'],['Currency Exchange','💱'],['Other','📦']];
 const ICON=Object.fromEntries(CATS);
-const METH=[['Cash','💵'],['Credit Card','💳'],['Debit Card','🏦'],['Transit / Metro Card','🚇'],['Mobile Pay','📱'],['Bank Transfer','🔁'],['Other','🔖']];
-const MICON=Object.fromEntries(METH);
+const METH=[['Cash','💵'],['Credit Card','💳'],['Debit Card','🏦'],['Transit / Metro Card','🚇'],['Apple Pay','🍎'],['GCash','🔵'],['Other Mobile Pay','📱'],['Bank Transfer','🔁'],['Other','🔖']];
+const MICON={...Object.fromEntries(METH),'Mobile Pay':'📱'};
 const CURS='USD EUR GBP JPY PHP AUD CAD NZD CHF CNY HKD SGD THB VND IDR MYR KRW INR MXN BRL ZAR AED TRY SEK NOK DKK PLN CZK HUF ISK TWD'.split(' ');
 const $=s=>document.querySelector(s),LS='travelwallet.v1';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
